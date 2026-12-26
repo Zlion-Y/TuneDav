@@ -1,0 +1,13 @@
+/data/
+/dist/
+/sources/
+*.update.zip
+*.private
+*.pem
+*.key
+*.db
+*.db-*
+.env
+/tunedav
+/tunedav.exe
+/tunedav-arm64

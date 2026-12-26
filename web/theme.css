@@ -1,0 +1,93 @@
+:root {
+  color-scheme: dark;
+  --bg: #16171c;
+  --surface: #1c1d23;
+  --panel: #22232b;
+  --panel2: #2b2d37;
+  --hover: #343642;
+  --border: #373945;
+  --control-border: #777989;
+  --text: #f3f2f6;
+  --muted: #b4b5c2;
+  --accent: #ff8ca7;
+  --accent-ink: #291923;
+  --accent-soft: #3d2a37;
+  --accent-hover: #ffa1b7;
+  --focus: #ff99b2;
+  --danger: #ffadb7;
+  --danger-bg: #422a34;
+  --danger-hover: #56333e;
+  --success: #8addaa;
+  --warning: #ffd486;
+  --track: #646676;
+  --buffer: #828494;
+  --cover-bg: #342d3a;
+  --cover-ink: #d0b0c9;
+  --play: #f8eff5;
+  --play-ink: #261e2b;
+  --play-hover: #fff8fc;
+  --featured-alt: #2e3045;
+  --scrim: #08081299;
+  --shadow: 0 12px 30px #08081254;
+  --fs-wash: #1b1923dc;
+  --fs-wash-edge: #211c28ec;
+  --radius: 14px;
+  --font: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg: #f6f6fa;
+  --surface: #fdfdff;
+  --panel: #fff;
+  --panel2: #eeedf3;
+  --hover: #e4e3ec;
+  --border: #d8d7e1;
+  --control-border: #838294;
+  --text: #252433;
+  --muted: #5b5a6d;
+  --accent: #9b254d;
+  --accent-ink: #fff7fa;
+  --accent-soft: #f6dfe8;
+  --accent-hover: #80203f;
+  --focus: #a32e58;
+  --danger: #94283e;
+  --danger-bg: #fae7ed;
+  --danger-hover: #f4d4df;
+  --success: #1d6b48;
+  --warning: #755210;
+  --track: #aca9b9;
+  --buffer: #858196;
+  --cover-bg: #ece2ef;
+  --cover-ink: #765873;
+  --play: #302539;
+  --play-ink: #fff7ff;
+  --play-hover: #4b3457;
+  --featured-alt: #e2e6f6;
+  --scrim: #211d3c63;
+  --shadow: 0 12px 30px #20183623;
+  --fs-wash: #f9f6fbe1;
+  --fs-wash-edge: #f9f5fbed;
+}
+
+.theme-icon { width: 19px; height: 19px; flex: none; fill: none !important; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.header-actions { display: flex; align-items: center; gap: 7px; }
+.main-nav { flex: 1; display: grid; align-content: start; gap: 4px; }
+.theme-toggle { flex: 0 0 auto; }
+#login .theme-toggle { position: absolute; inset: 14px 14px auto auto; }
+.account-card { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 10px 9px 2px; margin-top: 12px; border-top: 1px solid var(--border); font-size: .86rem; font-weight: 600; }
+.account-avatar { display: inline-grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.account-card .theme-icon { width: 17px; height: 17px; }
+.logout-button { flex: 0 0 auto; }
+.logout-button:hover { color: var(--danger); background: var(--danger-bg); }
+.nav-item .theme-icon { margin-inline-end: 1px; }
+.ui-dialog { margin: auto; inset: 0; width: min(420px, calc(100% - 32px)); border: 1px solid var(--control-border); border-radius: var(--radius); padding: 20px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.ui-dialog::backdrop { background: var(--scrim); }
+.ui-dialog h2 { margin-bottom: 8px; font-size: 1.17rem; }
+.ui-dialog p { color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; }
+.dialog-actions { margin-top: 19px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.theme-ready :is(body, #sidebar, .topbar, #playerbar, #login, .login-card, .fs-player, .queue-drawer, .panel, .card, .btn, .nav-item, select, input:not([type=range])) { transition: background-color .16s ease, color .16s ease, border-color .16s ease; }
+.theme-ready #sidebar { transition: transform .24s ease, background-color .16s ease, border-color .16s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .theme-ready :is(body, #sidebar, .topbar, #playerbar, #login, .login-card, .fs-player, .queue-drawer, .panel, .card, .btn, .nav-item, select, input) { transition: none; }
+}

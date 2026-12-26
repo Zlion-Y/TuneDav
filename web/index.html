@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TuneDav</title>
+<link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="player.css">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="discovery.css">
+</head>
+<body>
+<svg width="0" height="0" class="sr-only" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="icon-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.7 8.3-2 5.4-5.4 2 2-5.4z"/></symbol>
+  <symbol id="icon-playlists" viewBox="0 0 24 24"><path d="M4 6h15M4 11h15M4 16h8m4-2 4 2.5-4 2.5z"/></symbol>
+  <symbol id="icon-library" viewBox="0 0 24 24"><path d="M4 5h3v14H4zm6 0h3v14h-3zm6.5 1 2.8-.8 3.4 13.4-2.8.8z"/></symbol>
+  <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M20.5 8.7c0 4.3-8.5 9.7-8.5 9.7S3.5 13 3.5 8.7A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 8.5 1.5z"/></symbol>
+  <symbol id="icon-source" viewBox="0 0 24 24"><path d="M3 12h3l2-5 3 10 3-12 3 13 2-6h2"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--surface)"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><circle cx="8" cy="18" r="2" fill="var(--surface)"/></symbol>
+  <symbol id="icon-logs" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/></symbol>
+  <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+  <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="icon-account" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V20"/></symbol>
+  <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m4-12 4 4-4 4m-5-4h9"/></symbol>
+  <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.6 15A9 9 0 0 1 9 3.4 9 9 0 1 0 20.6 15z"/></symbol>
+  <symbol id="icon-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4m-4 0h8"/></symbol>
+  <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M5 19V9m7 10V5m7 14v-6M3 20h18"/></symbol>
+  <symbol id="icon-sparkles" viewBox="0 0 24 24"><path d="m12 3 2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1z"/></symbol>
+</svg>
+<div id="login"><button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-label="切换主题"><svg class="theme-icon" aria-hidden="true"><use href="#icon-monitor"></use></svg></button>
+<div class="login-card">
+<h1>TuneDav</h1><p>登录后继续</p>
+<form onsubmit="event.preventDefault();doLogin()">
+<input id="li-user" aria-label="用户名" placeholder="用户名" autocomplete="username" required>
+<input id="li-pass" aria-label="密码" type="password" placeholder="密码" autocomplete="current-password" required>
+<button class="btn" id="li-submit" type="submit">登录</button>
+<div class="err" id="li-err" role="status" hidden></div>
+</form>
+</div></div>
+
+<div id="app"><div id="main">
+<button class="nav-scrim" id="nav-scrim" aria-label="收起导航" onclick="toggleNav(false)"></button>
+<aside id="sidebar">
+<div class="logo"><span class="logo-icon" aria-hidden="true">♫</span>TuneDav</div>
+<div class="mode-switch">
+<button id="mode-online" class="on" aria-pressed="true" onclick="setMode('online')">在线音乐</button>
+<button id="mode-local" aria-pressed="false" onclick="setMode('local')">本地音乐</button>
+</div>
+<nav class="main-nav" aria-label="主导航">
+<button class="nav-item on" data-page="discover" onclick="nav('discover')"><svg class="theme-icon" aria-hidden="true"><use href="#icon-compass"></use></svg>发现</button>
+<button class="nav-item" data-page="playlists" onclick="nav('playlists')"><svg class="theme-icon" aria-hidden="true"><use href="#icon-playlists"></use></svg>我的歌单</button>
+<button class="nav-item" data-page="local" onclick="nav('local')"><svg class="theme-icon" aria-hidden="true"><use href="#icon-library"></use></svg>本地曲库</button>
+<button class="nav-item" data-page="favorites" onclick="nav('favorites')"><svg class="theme-icon" aria-hidden="true"><use href="#icon-heart"></use></svg>收藏</button>
+<div class="nav-sec" data-admin>管理</div>
+<button class="nav-item" data-admin data-page="sources" onclick="nav('sources')"><svg class="theme-icon" aria-hidden="true"><use href="#icon-source"></use></svg>音源管理</button>
+<button class="nav-item" data-page="settings" onclick="nav('settings')"><svg class="theme-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>设置</button>
+<button class="nav-item" data-admin data-page="logs" onclick="nav('logs')"><svg class="theme-icon" aria-hidden="true"><use href="#icon-logs"></use></svg>日志</button>
+</nav>
+<div class="account-card" id="user-info">
+  <span class="account-avatar" aria-hidden="true"><svg class="theme-icon"><use href="#icon-account"></use></svg></span>
+  <span id="sidebar-role"></span>
+</div>
+</aside>
+
+<div id="workspace">
+<header class="topbar">
+<button class="icon-btn nav-toggle" id="nav-toggle" aria-label="打开导航" aria-expanded="false" aria-controls="sidebar" onclick="toggleNav()"><svg class="theme-icon" aria-hidden="true"><use href="#icon-menu"></use></svg></button>
+<form class="search-bar" role="search" onsubmit="event.preventDefault();doSearch()">
+<button class="icon-btn search-icon" type="submit" aria-label="搜索"><svg class="theme-icon" aria-hidden="true"><use href="#icon-search"></use></svg></button>
+<input id="search-q" type="search" placeholder="搜索歌曲、歌手" aria-label="搜索歌曲或歌手" autocomplete="off">
+<select id="search-platform" aria-label="搜索平台"><option value="all">全部平台</option><option value="wy">网易云</option><option value="kg">酷狗</option></select>
+</form>
+<div class="header-actions"><button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="切换主题"><svg class="theme-icon" aria-hidden="true"><use href="#icon-monitor"></use></svg></button>
+<button type="button" class="icon-btn logout-button" id="logout-button" onclick="doLogout()" title="退出登录" aria-label="退出登录"><svg class="theme-icon" aria-hidden="true"><use href="#icon-logout"></use></svg></button></div>
+</header>
+<section id="content" aria-label="音乐内容">
+<div class="page on" id="page-discover">
+<div id="discover-home">
+  <div class="discover-heading">
+    <h2>发现音乐</h2>
+    <div class="discover-filter" role="group" aria-label="发现平台">
+      <button type="button" data-discover-platform="all" aria-pressed="true" onclick="filterDiscovery('all')">全部</button>
+      <button type="button" data-discover-platform="wy" aria-pressed="false" onclick="filterDiscovery('wy')">网易云</button>
+      <button type="button" data-discover-platform="kg" aria-pressed="false" onclick="filterDiscovery('kg')">酷狗</button>
+    </div>
+  </div>
+  <div id="discover-featured" class="discover-featured" hidden></div>
+  <div id="discover-status" class="discover-status" role="status" hidden></div>
+  <section class="discover-section" id="discover-charts" aria-labelledby="discover-charts-title">
+    <div class="discover-section-head"><h3 id="discover-charts-title"><svg class="theme-icon" aria-hidden="true"><use href="#icon-chart"></use></svg>排行榜</h3><button class="btn ghost small" type="button" onclick="expandDiscovery('charts')" hidden>查看更多</button></div>
+    <div class="discover-rail" id="discover-chart-cards"></div>
+  </section>
+  <section class="discover-section" id="discover-recommendations" aria-labelledby="discover-recommendations-title">
+    <div class="discover-section-head"><h3 id="discover-recommendations-title"><svg class="theme-icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>推荐歌单</h3><button class="btn ghost small" type="button" onclick="expandDiscovery('recommendations')" hidden>查看更多</button></div>
+    <div class="discover-rail" id="discover-recommendation-cards"></div>
+  </section>
+</div>
+<section id="discover-library" class="discover-section"><div class="discover-section-head"><h3><svg class="theme-icon" aria-hidden="true"><use href="#icon-playlists"></use></svg>我的歌单</h3><button class="btn ghost small" onclick="nav('playlists')">管理歌单</button></div><div class="discover-rail" id="discover-cards"></div></section>
+<div id="search-heading" class="search-heading" hidden><h2>搜索结果</h2><button class="btn ghost small" onclick="nav('discover')">返回发现</button></div>
+<div id="search-result" aria-live="polite"></div></div>
+
+<div class="page" id="page-discovery-detail">
+  <button class="btn ghost small" onclick="nav('discover')">← 返回发现</button>
+  <div class="playlist-heading"><span class="card-cover" aria-hidden="true">♫<img id="discovery-detail-cover" alt="" hidden></span>
+    <div><h2 id="discovery-detail-title"></h2><p class="section-count" id="discovery-detail-summary"></p></div>
+  </div>
+  <div class="toolbar playlist-toolbar" id="discovery-detail-actions" hidden>
+    <button class="btn" onclick="playAll(discoveryDetailTracks)">▶ 播放预览列表</button>
+    <button class="btn ghost" id="discovery-import" onclick="saveDiscoveryPlaylist()">导入我的歌单</button>
+  </div>
+  <div id="discovery-detail-tracks"></div>
+</div>
+
+<div class="page" id="page-playlists"><div class="page-heading"><h2>我的歌单</h2></div>
+<div class="toolbar">
+<input type="text" id="import-input" placeholder="粘贴网易云或酷狗歌单链接，也可输入数字 ID">
+<select id="import-platform"><option value="">自动识别</option><option value="wy">网易云</option>
+<option value="kg">酷狗</option></select>
+<button class="btn" id="import-submit" onclick="importPlaylist()">导入歌单</button></div>
+<div class="cards" id="playlist-cards"></div></div>
+
+<div class="page" id="page-playlist-detail">
+<button class="btn ghost small" onclick="nav('playlists')">← 我的歌单</button>
+<div class="playlist-heading">
+<span class="card-cover" aria-hidden="true">♫<img id="pd-cover" alt="" hidden></span>
+<div><h2 id="pd-title"></h2><p class="section-count" id="pd-summary"></p></div></div>
+<div class="toolbar playlist-toolbar" id="pd-actions">
+<button class="btn" id="pd-play" onclick="playAll(currentPlaylistTracks)">▶ 播放全部</button>
+<select id="pd-quality" aria-label="歌单音质" onchange="playlistQuality()">
+<option value="">音质：跟随全局</option><option value="128k">128k</option>
+<option value="320k">320k</option><option value="flac">FLAC</option><option value="flac24bit">Hi-Res</option></select>
+<details class="playlist-more" id="pd-more"><summary class="btn ghost" aria-label="更多歌单操作">更多</summary>
+<div class="more-actions"><button class="btn ghost" id="pd-refresh" onclick="playlistAction('refresh')">刷新同步</button>
+<button class="btn danger" onclick="playlistAction('delete')">删除歌单</button></div></details></div>
+<div id="pd-tracks"></div></div>
+
+<div class="page" id="page-local"><h2>本地曲库</h2>
+<div class="panel" data-admin><h3>音乐目录</h3>
+<div class="toolbar"><input type="text" id="local-path" placeholder="服务器上的目录路径，如 /mnt/music">
+<button class="btn" onclick="addLocalDir()">添加并扫描</button></div>
+<div id="local-dirs"></div></div>
+<div class="toolbar"><button class="btn" onclick="playAll(localTracksCache)">▶ 播放全部</button>
+<span class="muted small" id="local-count"></span></div>
+<div id="local-tracks"></div></div>
+
+<div class="page" id="page-favorites"><h2>收藏</h2><div id="fav-tracks"></div></div>
+
+<div class="page admin-page" id="page-sources">
+  <div class="admin-heading">
+    <div><h2>音源管理</h2><p id="source-count" class="muted small"></p></div>
+    <div class="admin-actions">
+      <button class="btn ghost" id="source-test-all" onclick="checkAllSources()">全部测速</button>
+      <button class="btn" id="source-import-open" aria-expanded="false" aria-controls="source-import" onclick="toggleSourceImport()">导入音源</button>
+    </div>
+  </div>
+  <div class="panel source-import" id="source-import" hidden>
+    <form class="admin-form" onsubmit="event.preventDefault();importSourceURL(this)">
+      <h3>从 URL 导入</h3>
+      <div class="admin-form-fields"><input type="url" id="src-url" aria-label="音源脚本 URL" placeholder="https://…" required>
+      <button class="btn" type="submit">导入链接</button></div>
+      <label class="admin-check"><input type="checkbox" id="src-sub">订阅更新</label>
+    </form>
+    <form class="admin-form" onsubmit="event.preventDefault();importSourceFile(this)">
+      <h3>上传本地脚本</h3>
+      <div class="admin-form-fields"><input type="file" id="src-file" aria-label="本地音源脚本" aria-describedby="src-file-hint" accept=".js" multiple required>
+      <button class="btn ghost" type="submit">上传脚本</button></div>
+      <p class="small muted admin-note" id="src-file-hint">可一次选择多个 .js 文件</p>
+    </form>
+  </div>
+  <div class="source-bar">
+    <div class="source-sort"><label for="source-sort-mode">解析优先级</label>
+      <select id="source-sort-mode" onchange="setSetting('sort_mode',this.value)">
+        <option value="auto">自动排序</option><option value="manual">手动排序</option>
+      </select></div>
+    <p class="small muted" id="source-sort-note"></p>
+  </div>
+  <p class="admin-status" id="source-status" role="status" hidden></p>
+  <ul class="admin-status source-import-errors" id="source-import-errors" aria-label="导入失败的文件" hidden></ul>
+  <div id="source-list"></div>
+</div>
+
+<div class="page admin-page" id="page-settings">
+  <div class="admin-heading"><h2>设置</h2><p id="settings-status" class="muted small" role="status"></p></div>
+  <section class="panel appearance-panel" aria-labelledby="appearance-heading">
+    <h3 id="appearance-heading">外观</h3>
+    <div class="setting-row"><label for="appearance-theme">界面主题</label><select id="appearance-theme" data-theme-select><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+  </section>
+  <div class="settings-grid" id="settings-form" data-admin></div>
+  <div class="settings-grid">
+    <section class="panel" data-admin>
+      <h3>账号管理</h3>
+      <form class="admin-form" onsubmit="event.preventDefault();createUser(this)">
+        <div class="admin-form-fields account-fields">
+          <input type="text" id="new-user" aria-label="新用户名" placeholder="新用户名" required>
+          <input type="password" id="new-pass" aria-label="新账号密码" placeholder="密码" autocomplete="new-password" required>
+          <select id="new-role" aria-label="账号权限"><option value="read">只读</option><option value="write">读写</option><option value="admin">管理员</option></select>
+          <button class="btn" type="submit">创建账号</button>
+        </div>
+      </form>
+      <div class="admin-records" id="user-list"></div>
+    </section>
+    <section class="panel">
+      <h3>我的密码</h3>
+      <form class="admin-form" onsubmit="event.preventDefault();changePassword(this)">
+        <div class="admin-form-fields password-fields">
+          <input type="password" id="old-pass" aria-label="原密码" placeholder="原密码" autocomplete="current-password" required>
+          <input type="password" id="chg-pass" aria-label="新密码" placeholder="新密码" autocomplete="new-password" minlength="6" required>
+          <button class="btn ghost" type="submit">修改密码</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel" data-admin>
+      <h3>IP 规则</h3>
+      <form class="admin-form" onsubmit="event.preventDefault();addIPRule(this)">
+        <div class="admin-form-fields"><input type="text" id="ip-input" aria-label="IP 地址" placeholder="IP 地址" required>
+        <select id="ip-kind" aria-label="规则类型"><option value="deny">黑名单</option><option value="allow">白名单</option></select>
+        <button class="btn" type="submit">添加规则</button></div>
+      </form>
+      <p class="small muted admin-note">添加白名单后，仅允许白名单内的 IP 访问。</p>
+      <div class="admin-records" id="ip-rules"></div>
+    </section>
+    <section class="panel">
+      <h3>WebDAV 地址</h3>
+      <p class="dav-address" id="dav-info"></p>
+      <p class="small muted admin-note">使用当前账号和密码连接。</p>
+    </section>
+  </div>
+  <section class="panel" id="program-update" data-admin aria-labelledby="program-update-title">
+    <div class="admin-heading"><div><h3 id="program-update-title">程序更新</h3><p class="small muted" id="update-version"></p></div>
+      <div class="admin-actions"><button class="btn ghost" type="button" id="update-check" onclick="checkProgramUpdate()">检查 GitHub 更新</button>
+      <button class="btn" type="button" id="update-online" onclick="installProgramUpdate('github')" hidden>在线更新</button></div>
+    </div>
+    <form class="admin-form-fields" onsubmit="event.preventDefault();installProgramUpdate('upload')">
+      <input type="file" id="update-file" accept=".zip" aria-label="签名更新包" required>
+      <button type="submit" class="btn ghost" id="update-upload">上传更新</button>
+    </form>
+    <p class="admin-note small muted" role="status" id="update-status"></p>
+  </section>
+</div>
+
+<div class="page admin-page" id="page-logs">
+  <div class="admin-heading">
+    <div><h2>日志</h2><p id="audit-count" class="muted small"></p></div>
+    <div class="admin-actions"><button class="btn ghost" id="audit-refresh" onclick="loadLogs()">刷新</button>
+    <button class="btn danger" id="audit-clear" onclick="clearLogs()">清空日志</button></div>
+  </div>
+  <div id="audit-list"></div>
+</div>
+</section></div>
+<aside id="queue-drawer" class="queue-drawer" aria-label="播放队列" hidden><div class="queue-top"><h2>播放队列</h2><button class="icon-btn" aria-label="关闭队列" onclick="toggleQueue(false)">×</button></div><div id="queue-list"></div></aside>
+</div>
+<footer id="playerbar" aria-label="播放控制">
+<div class="pb-track">
+<button class="pb-cover-button" onclick="openFull()" aria-label="打开全屏播放器"><span aria-hidden="true">♫</span><img class="pb-cover" id="pb-cover" alt="" hidden></button>
+<div class="pb-meta"><button class="pb-name" id="pb-name" onclick="openFull()">未在播放</button>
+<div class="pb-artist" id="pb-artist"></div></div>
+</div>
+<div class="pb-center"><div class="pb-controls">
+<button class="icon-btn pb-mode" onclick="cycleMode()" id="pb-mode" aria-label="播放模式"></button>
+<button class="icon-btn" onclick="prevTrack()" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+<button class="icon-btn play-btn" onclick="togglePlay()" id="pb-play" aria-label="播放"></button>
+<button class="icon-btn" onclick="nextTrack()" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+</div>
+<div class="pb-progress-row"><span id="pb-elapsed">0:00</span><input id="pb-progress" class="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度" oninput="seekSlider(this.value)"><span id="pb-duration">0:00</span></div></div>
+<div class="pb-right"><span id="pb-quality" hidden></span>
+<button class="icon-btn volume-button" id="pb-mute" onclick="toggleMute()" aria-label="静音"></button><input id="pb-volume" type="range" min="0" max="100" value="90" oninput="setVolume(this.value)" aria-label="音量">
+<button class="icon-btn" id="pb-queue" onclick="toggleQueue()" aria-label="播放队列" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h14v2H3zm0 5h14v2H3zm0 5h10v2H3zm14-1v8l6-4z"/></svg></button>
+<span class="sr-only" id="play-status" role="status"></span>
+</div></footer></div>
+
+<dialog class="fs-player" id="fs-player" aria-label="全屏播放器">
+<div class="fs-color-wash" id="fs-wash"></div>
+<div class="fs-bg-wrap"><img class="fs-bg-img" id="fs-bg" alt=""></div>
+<div class="fs-shade"></div>
+<button class="fs-close" aria-label="退出全屏" onclick="closeFull()">✕</button>
+<div class="fs-sheet">
+<button class="fs-handle" aria-label="退出全屏" onclick="closeFull()"><span></span></button>
+<p class="fs-from">正在播放</p>
+<div class="fs-main">
+<div class="fs-cover-zone"><div class="fs-cover-box">
+<div class="fs-cover-inner"><span aria-hidden="true">♫</span><img class="fs-cover" id="fs-cover" alt="" hidden></div>
+<div class="fs-cover-shadow"></div></div></div>
+<div class="fs-side">
+<div class="fs-lrc" id="fs-lrc"></div>
+<div class="fs-queue" id="fs-queue" style="display:none"></div>
+</div></div>
+<div class="fs-info">
+<div class="fs-titles"><div class="fs-titles-l">
+<h3 class="fs-title" id="fs-title">音乐</h3>
+<p class="fs-artist" id="fs-artist">未在播放</p></div>
+<button class="fs-side-btn" onclick="toggleFavCurrent()" id="fs-fav" title="收藏">
+<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+</button></div>
+<div class="fs-prow"><span class="fs-ptime" id="fs-elapsed">0:00</span>
+<input class="fs-slider seek" id="fs-slider" aria-label="播放进度" type="range" min="0" max="1000" value="0" oninput="seekSlider(this.value)">
+<span class="fs-ptime" id="fs-duration">0:00</span></div>
+<div class="fs-controls">
+<button class="fs-side-btn" onclick="cycleMode()" id="fs-mode" aria-label="播放模式"></button>
+<button class="fs-control-btn" onclick="prevTrack()" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+<button class="fs-play-btn" onclick="togglePlay()" id="fs-play" aria-label="播放"></button>
+<button class="fs-control-btn" onclick="nextTrack()" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+<button class="fs-side-btn" onclick="toggleFsView()" aria-label="切换歌词和队列" title="切换歌词和队列">
+<svg viewBox="0 0 24 24"><path d="M3 6h14v2H3zm0 5h14v2H3zm0 5h10v2H3zm14-1v8l6-4z"/></svg></button>
+</div></div></div></dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<dialog id="confirm-dialog" class="ui-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+  <form method="dialog"><h2 id="confirm-title">确认操作</h2><p id="confirm-description"></p>
+  <div class="dialog-actions"><button class="btn ghost" value="cancel" autofocus>取消</button><button class="btn danger" id="confirm-submit" value="confirm">确认</button></div></form>
+</dialog>
+<audio id="audio" preload="metadata" playsinline></audio>
+<script src="admin.js"></script>
+<script src="discovery.js"></script>
+<script src="update.js"></script>
+<script src="app.js"></script>
+</body></html>
