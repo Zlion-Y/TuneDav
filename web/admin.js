@@ -322,6 +322,16 @@ async function setSetting(key, value) {
 
 const ROLE_LABELS = {admin:'管理员',write:'读写',read:'只读'};
 
+function renderMounts(mounts = []) {
+  const rows = [
+    {name:'WebDAV', address:`${location.origin}/dav/`, note:'使用 TuneDav 登录账号。'},
+    ...mounts.map(mount => ({name:mount.name, address:mount.address,
+      note:mount.address ? `共享账号：${mount.user}${mount.passive_ports ? ` · 被动端口 ${mount.passive_ports}` : ''}` : '未启用'}))
+  ];
+  $('mount-list').innerHTML = rows.map(row => `<div class="mount-row"><dt>${esc(row.name)}</dt><dd>
+    ${row.address ? `<span class="mount-address">${esc(row.address)}</span>` : ''}<p class="small muted mount-note">${esc(row.note)}</p></dd></div>`).join('');
+}
+
 async function loadUsers() {
   try {
     const list = await api('/api/users');

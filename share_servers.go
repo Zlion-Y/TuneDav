@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"log"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -32,6 +33,41 @@ import (
 type shareConfig struct {
 	bind, user, ftpCert, ftpKey                           string
 	smbPort, ftpPort, sftpPort, passiveFirst, passiveLast int
+}
+
+type mountInfo struct {
+	Name         string `json:"name"`
+	Address      string `json:"address,omitempty"`
+	User         string `json:"user,omitempty"`
+	PassivePorts string `json:"passive_ports,omitempty"`
+}
+
+func (c shareConfig) mounts() []mountInfo {
+	mount := func(name, scheme, path string, port, defaultPort int) mountInfo {
+		info := mountInfo{Name: name}
+		if port == 0 {
+			return info
+		}
+		host := net.JoinHostPort(c.bind, strconv.Itoa(port))
+		if port == defaultPort {
+			host = c.bind
+			if strings.Contains(host, ":") {
+				host = "[" + host + "]"
+			}
+		}
+		info.Address = (&url.URL{Scheme: scheme, Host: host, Path: path}).String()
+		info.User = c.user
+		return info
+	}
+	ftp := mount("FTP", "ftp", "/", c.ftpPort, 21)
+	if c.ftpPort != 0 {
+		if c.ftpCert != "" {
+			// Explicit FTPS uses the FTP control port and upgrades with AUTH TLS.
+			ftp.Name = "FTPS（显式）"
+		}
+		ftp.PassivePorts = fmt.Sprintf("%d–%d", c.passiveFirst, c.passiveLast)
+	}
+	return []mountInfo{mount("SMB", "smb", "/TuneDav", c.smbPort, 445), ftp, mount("SFTP", "sftp", "/", c.sftpPort, 22)}
 }
 
 func (c *shareConfig) flags() {

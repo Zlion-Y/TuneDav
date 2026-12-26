@@ -112,7 +112,8 @@ async function openDiscoveryPlaylist(selection, restore = false) {
     request.savedId = data.saved_id;
     discoveryDetailTracks = data.tracks || [];
     $('discovery-detail-title').textContent = data.name;
-    $('discovery-detail-summary').textContent = `${PLATFORM[platform]} · ${data.count>discoveryDetailTracks.length ? `预览 ${discoveryDetailTracks.length} / ${data.count} 首` : `${discoveryDetailTracks.length} 首`}`;
+    const count = discoveryDetailTracks.length;
+    $('discovery-detail-summary').textContent = `${PLATFORM[platform]} · ${count} 首${data.count > count ? `（平台列出 ${data.count} 首）` : ''}`;
     $('discovery-import').textContent = request.savedId ? '打开我的歌单' : '导入我的歌单';
     $('discovery-import').disabled = false;
     setCover($('discovery-detail-cover'),data.cover);

@@ -66,7 +66,7 @@ type PlaylistData struct {
 func joinArtists(names []string) string { return strings.Join(names, " / ") }
 
 // ── 网易云 ──
-func neteasePlaylist(ctx context.Context, id string, limit int) (*PlaylistData, error) {
+func neteasePlaylist(ctx context.Context, id string) (*PlaylistData, error) {
 	var resp struct {
 		Playlist struct {
 			Name     string `json:"name"`
@@ -79,11 +79,7 @@ func neteasePlaylist(ctx context.Context, id string, limit int) (*PlaylistData, 
 		} `json:"playlist"`
 		Code int `json:"code"`
 	}
-	requested := limit
-	if requested == 0 {
-		requested = 100000
-	}
-	u := "https://music.163.com/api/v6/playlist/detail?id=" + url.QueryEscape(id) + "&n=" + strconv.Itoa(requested)
+	u := "https://music.163.com/api/v6/playlist/detail?id=" + url.QueryEscape(id) + "&n=100000"
 	if err := httpJSON(ctx, u, map[string]string{"Referer": "https://music.163.com/"}, &resp); err != nil {
 		return nil, err
 	}
@@ -92,10 +88,6 @@ func neteasePlaylist(ctx context.Context, id string, limit int) (*PlaylistData, 
 	}
 	songs := resp.Playlist.Tracks
 	trackIDs := resp.Playlist.TrackIDs
-	if limit > 0 {
-		trackIDs = trackIDs[:min(limit, len(trackIDs))]
-		songs = songs[:min(limit, len(songs))]
-	}
 	if len(trackIDs) > len(songs) {
 		known := make(map[int64]neteaseSong, len(songs))
 		for _, song := range songs {
@@ -271,12 +263,9 @@ func (s kugouSong) toTrack(seq int) *Track {
 		Platform: "kg", PlatformID: s.Hash, Cover: discoveryCover(s.Cover), Extra: extra}
 }
 
-func kugouPlaylist(ctx context.Context, id string, limit int) (*PlaylistData, error) {
+func kugouPlaylist(ctx context.Context, id string) (*PlaylistData, error) {
 	pd := &PlaylistData{Name: "酷狗歌单 " + id}
-	pageSize := 300
-	if limit > 0 {
-		pageSize = min(limit, pageSize)
-	}
+	const pageSize = 300
 	for page := 1; ; page++ {
 		var resp struct {
 			Status int `json:"status"`
@@ -297,11 +286,8 @@ func kugouPlaylist(ctx context.Context, id string, limit int) (*PlaylistData, er
 			if track := song.toTrack(len(pd.Tracks)); track != nil {
 				pd.Tracks = append(pd.Tracks, track)
 			}
-			if limit > 0 && len(pd.Tracks) == limit {
-				break
-			}
 		}
-		if limit > 0 || len(resp.Data.Info) < pageSize || resp.Data.Total > 0 && page*pageSize >= resp.Data.Total {
+		if len(resp.Data.Info) < pageSize || resp.Data.Total > 0 && page*pageSize >= resp.Data.Total {
 			break
 		}
 		if page >= 20 {
@@ -427,21 +413,17 @@ func parsePlaylistInput(input, hint string) (string, string) {
 }
 
 func fetchPlaylist(ctx context.Context, platform, id string) (*PlaylistData, error) {
-	return fetchPlaylistLimit(ctx, platform, id, 0)
-}
-
-func fetchPlaylistLimit(ctx context.Context, platform, id string, limit int) (*PlaylistData, error) {
 	if rankID, ok := strings.CutPrefix(id, "rank:"); ok && platform == "kg" && numericID.MatchString(rankID) {
-		return kugouRanking(ctx, rankID, limit)
+		return kugouRanking(ctx, rankID)
 	}
 	if !numericID.MatchString(id) {
 		return nil, fmt.Errorf("无效的歌单 ID")
 	}
 	switch platform {
 	case "wy":
-		return neteasePlaylist(ctx, id, limit)
+		return neteasePlaylist(ctx, id)
 	case "kg":
-		return kugouPlaylist(ctx, id, limit)
+		return kugouPlaylist(ctx, id)
 	default:
 		return nil, fmt.Errorf("仅支持网易云和酷狗歌单")
 	}

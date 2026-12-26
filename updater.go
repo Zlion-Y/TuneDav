@@ -24,7 +24,7 @@ import (
 	"tunedav/internal/updatepkg"
 )
 
-var version = "v0.1.0"
+var version = "v0.1.1"
 var defaultUpdateRepo string
 
 var repoPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$`)

@@ -196,3 +196,13 @@ func TestFTPPassiveReadAndDenyWrite(t *testing.T) {
 	reply(226)
 	command(550, "MKD denied")
 }
+
+func TestMountsReportConfiguredEndpoints(t *testing.T) {
+	config := shareConfig{bind: "fd00::244", user: "music", smbPort: 445, ftpPort: 2121, ftpCert: "cert.pem", passiveFirst: 30000, passiveLast: 30019}
+	mounts := config.mounts()
+	if mounts[0].Address != "smb://[fd00::244]/TuneDav" || mounts[0].User != "music" ||
+		mounts[1].Name != "FTPS（显式）" || mounts[1].Address != "ftp://[fd00::244]:2121/" || mounts[1].PassivePorts != "30000–30019" ||
+		mounts[2].Address != "" || mounts[2].User != "" {
+		t.Fatalf("unexpected mounts: %+v", mounts)
+	}
+}

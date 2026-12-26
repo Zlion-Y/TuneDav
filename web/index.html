@@ -109,7 +109,7 @@
     <div><h2 id="discovery-detail-title"></h2><p class="section-count" id="discovery-detail-summary"></p></div>
   </div>
   <div class="toolbar playlist-toolbar" id="discovery-detail-actions" hidden>
-    <button class="btn" onclick="playAll(discoveryDetailTracks)">▶ 播放预览列表</button>
+    <button class="btn" onclick="playAll(discoveryDetailTracks)">▶ 播放全部</button>
     <button class="btn ghost" id="discovery-import" onclick="saveDiscoveryPlaylist()">导入我的歌单</button>
   </div>
   <div id="discovery-detail-tracks"></div>
@@ -224,9 +224,8 @@
       <div class="admin-records" id="ip-rules"></div>
     </section>
     <section class="panel">
-      <h3>WebDAV 地址</h3>
-      <p class="dav-address" id="dav-info"></p>
-      <p class="small muted admin-note">使用当前账号和密码连接。</p>
+      <h3>曲库挂载</h3>
+      <dl class="mount-list" id="mount-list"></dl>
     </section>
   </div>
   <section class="panel" id="program-update" data-admin aria-labelledby="program-update-title">

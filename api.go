@@ -72,7 +72,7 @@ func (a *App) apiMe(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	writeJSON(w, 200, map[string]any{"user": u, "settings": a.allSettings(), "version": version})
+	writeJSON(w, 200, map[string]any{"user": u, "settings": a.allSettings(), "version": version, "mounts": a.shares.mounts()})
 }
 
 func (a *App) apiLogout(w http.ResponseWriter, r *http.Request) {

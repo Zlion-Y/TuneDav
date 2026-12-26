@@ -37,6 +37,7 @@ type App struct {
 	davTags        map[davTagKey]*davTagEntry
 	discovery      discoveryCache
 	updater        *updater
+	shares         shareConfig
 	limiter        *rateLimiter
 	loginMu        sync.Mutex
 	loginTry       map[string]*loginState

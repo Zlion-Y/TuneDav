@@ -48,6 +48,7 @@ func main() {
 	if err := app.startShares(shares, *dataDir); err != nil {
 		log.Fatalf("无法启动共享协议：%v", err)
 	}
+	app.shares = shares
 	go app.bootstrapSources(*sourceDir)
 	app.backgroundJobs()
 

@@ -89,7 +89,11 @@
 .admin-record .badge { white-space: nowrap; }
 .settings-grid .admin-form-fields { margin-top: 4px; }
 .account-fields > input, .password-fields > input { flex-basis: 110px; }
-.dav-address { font-family: ui-monospace,monospace; font-size: .85rem; overflow-wrap: anywhere; }
+.mount-row { display: grid; grid-template-columns: minmax(65px,auto) minmax(0,1fr); align-items: baseline; gap: 4px 12px; padding: 7px 0; }
+.mount-row + .mount-row { border-top: 1px solid var(--border); }
+.mount-row dt { font-size: .86rem; font-weight: 600; }
+.mount-address { display: block; font-family: ui-monospace,monospace; font-size: .83rem; overflow-wrap: anywhere; }
+.mount-note { margin-top: 3px; overflow-wrap: anywhere; }
 
 .audit-columns { display: grid; grid-template-columns: 112px minmax(120px,.7fr) minmax(0,2.1fr); align-items: start; gap: 12px; }
 .audit-columns :is(time,.audit-actor,.audit-event) { min-width: 0; }

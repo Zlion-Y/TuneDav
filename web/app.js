@@ -41,14 +41,14 @@ async function doLogin(){
 }
 async function loadSession(){
   const d=await api('/api/me');
-  me=d.user;settings=d.settings;enterApp();
+  me=d.user;settings=d.settings;enterApp(d.mounts);
 }
-function enterApp(){
+function enterApp(mounts){
   $('login').style.display='none';
   $('app').style.display='flex';
   $('sidebar-role').textContent=ROLE_LABELS[me.role]||me.role;
   document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=!isAdmin());
-  $('dav-info').textContent=`${location.origin}/dav/`;
+  renderMounts(mounts);
   updatePlayIcons();
   updateModeIcons();
   updateVolume();

@@ -4,7 +4,7 @@
 
 TuneDav 是单文件 Go 音乐服务。在线搜索和歌单导入支持网易云与酷狗，网页与 WebDAV 共用洛雪音源解析。TuneDav 也能直接通过 SMB、FTP 和 SFTP 提供只读曲库。
 
-发现页提供网易云和酷狗的排行榜与推荐歌单。可按平台筛选、预览前 30 首曲目，再将完整歌单导入曲库。
+发现页提供网易云和酷狗的排行榜与推荐歌单。可按平台筛选，浏览平台返回的完整曲目，再将歌单导入曲库。
 
 ## 版权与免责声明
 
@@ -27,6 +27,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o tun
 ## SMB、FTP 和 SFTP
 
 三个协议按端口独立启用，默认关闭。以下示例绑定服务器的局域网 IP，开放只读共享，不需要 Samba、FTP 守护进程或系统 SFTP。请把地址替换为服务器实际 IP，并预先在服务环境中配置 `TUNEDAV_SHARE_PASSWORD`。
+
+「设置 → 曲库挂载」集中显示 WebDAV、SMB、FTP／FTPS、SFTP 的连接地址和启用状态。
 
 ```bash
 ./tunedav -data ./data -share-bind 192.168.1.244 -share-user music \

@@ -233,9 +233,9 @@ func (a *App) apiDiscoveryPlaylist(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "无效的榜单或歌单")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
 	defer cancel()
-	data, err := fetchPlaylistLimit(ctx, platform, id, 30)
+	data, err := fetchPlaylist(ctx, platform, id)
 	if err != nil {
 		writeErr(w, 502, "暂时无法读取曲目："+err.Error())
 		return
@@ -245,43 +245,61 @@ func (a *App) apiDiscoveryPlaylist(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"name": data.Name, "cover": data.Cover, "count": data.Total, "tracks": data.Tracks, "saved_id": saved})
 }
 
-func kugouRanking(ctx context.Context, id string, limit int) (*PlaylistData, error) {
+func kugouRanking(ctx context.Context, id string) (*PlaylistData, error) {
 	data := &PlaylistData{Name: "酷狗榜单 " + id}
-	var seen = map[string]bool{}
+	var first struct {
+		Info  kugouDiscoverRank `json:"info"`
+		Songs struct {
+			Total int         `json:"total"`
+			List  []kugouSong `json:"list"`
+		} `json:"songs"`
+	}
+	if err := httpJSON(ctx, "https://m.kugou.com/rank/info/"+id+"?json=true&page=1", nil, &first); err != nil {
+		return nil, err
+	}
+	if name := stripHTML(first.Info.Name); name != "" {
+		data.Name = name
+	}
+	data.Cover = discoveryCover(first.Info.Cover)
+	data.Total = first.Songs.Total
+	appendSongs := func(songs []kugouSong) {
+		for _, song := range songs {
+			if track := song.toTrack(len(data.Tracks)); track != nil {
+				data.Tracks = append(data.Tracks, track)
+			}
+		}
+	}
+	if first.Songs.Total <= len(first.Songs.List) {
+		appendSongs(first.Songs.List)
+		if len(data.Tracks) == 0 {
+			return nil, fmt.Errorf("酷狗榜单为空或不存在")
+		}
+		data.Total = max(data.Total, len(data.Tracks))
+		return data, nil
+	}
+	// The public mobile page stops after five pages, even on the TOP500.
+	// Keep the title/cover from that page and page through the full metadata API.
+	const pageSize = 100
 	for page := 1; page <= 40; page++ {
 		var payload struct {
-			Info  kugouDiscoverRank `json:"info"`
-			Songs struct {
-				Total    int         `json:"total"`
-				PageSize int         `json:"pagesize"`
-				List     []kugouSong `json:"list"`
-			} `json:"songs"`
+			Status int `json:"status"`
+			Data   struct {
+				Total int         `json:"total"`
+				Info  []kugouSong `json:"info"`
+			} `json:"data"`
 		}
-		u := fmt.Sprintf("https://m.kugou.com/rank/info/%s?json=true&page=%d", id, page)
+		u := fmt.Sprintf("https://mobileservice.kugou.com/api/v3/rank/song?rankid=%s&page=%d&pagesize=%d", id, page, pageSize)
 		if err := httpJSON(ctx, u, nil, &payload); err != nil {
 			return nil, err
 		}
-		if page == 1 {
-			if name := stripHTML(payload.Info.Name); name != "" {
-				data.Name = name
-			}
-			data.Cover = discoveryCover(payload.Info.Cover)
-			data.Total = payload.Songs.Total
+		if payload.Status != 1 {
+			return nil, fmt.Errorf("酷狗榜单返回状态 %d", payload.Status)
 		}
-		added := false
-		for _, song := range payload.Songs.List {
-			track := song.toTrack(len(data.Tracks))
-			if track == nil || seen[track.PlatformID] {
-				continue
-			}
-			seen[track.PlatformID] = true
-			data.Tracks = append(data.Tracks, track)
-			added = true
-			if limit > 0 && len(data.Tracks) == limit {
-				return data, nil
-			}
+		if payload.Data.Total > 0 {
+			data.Total = payload.Data.Total
 		}
-		if !added || limit > 0 || (payload.Songs.PageSize > 0 && page*payload.Songs.PageSize >= data.Total && data.Total > 0) {
+		appendSongs(payload.Data.Info)
+		if len(payload.Data.Info) < pageSize || page*pageSize >= data.Total && data.Total > 0 {
 			break
 		}
 		if page == 40 {
