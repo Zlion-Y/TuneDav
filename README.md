@@ -26,9 +26,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o tun
 
 ## SMB、FTP 和 SFTP
 
-三个协议按端口独立启用，默认关闭。以下示例绑定服务器的局域网 IP，开放只读共享，不需要 Samba、FTP 守护进程或系统 SFTP。请把地址替换为服务器实际 IP，并预先在服务环境中配置 `TUNEDAV_SHARE_PASSWORD`。
+三个协议默认关闭。在网页以管理员身份进入「设置 → 曲库挂载」，点击对应协议的「启用」，填写服务器局域网 IP、端口和共享账号密码。服务即时开启，页面会显示客户端需要填写的地址、路径和连接模式。关闭时会断开该协议的会话，其他共享和 WebDAV 继续运行。
 
-「设置 → 曲库挂载」集中显示 WebDAV、SMB、FTP／FTPS、SFTP 的连接地址和启用状态。
+网页设置会保存到数据目录，并在下次启动时恢复。三个协议可分别设置账号和密码。也可用以下启动参数为尚未在网页配置过的协议提供首次启动配置。请替换为服务器实际 IP，并预先在服务环境中配置 `TUNEDAV_SHARE_PASSWORD`。
 
 ```bash
 ./tunedav -data ./data -share-bind 192.168.1.244 -share-user music \

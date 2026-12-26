@@ -18,6 +18,7 @@ import (
 type App struct {
 	db             *sql.DB
 	coverDir       string
+	dataDir        string
 	mu             sync.Mutex
 	sources        map[int64]*SourceRuntime
 	sourceLoads    map[int64]*runtimeLoad
@@ -37,7 +38,7 @@ type App struct {
 	davTags        map[davTagKey]*davTagEntry
 	discovery      discoveryCache
 	updater        *updater
-	shares         shareConfig
+	shares         *shareManager
 	limiter        *rateLimiter
 	loginMu        sync.Mutex
 	loginTry       map[string]*loginState
@@ -45,6 +46,8 @@ type App struct {
 
 const schema = `
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS share_settings(protocol TEXT PRIMARY KEY, enabled INTEGER NOT NULL,
+  bind TEXT NOT NULL, port INTEGER NOT NULL, username TEXT NOT NULL, secret BLOB);
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, pass_hash TEXT, ha1 TEXT, role TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, exp INTEGER);
 CREATE TABLE IF NOT EXISTS sources(id INTEGER PRIMARY KEY, name TEXT, script TEXT, url TEXT, subscribe INTEGER DEFAULT 0,
@@ -84,7 +87,7 @@ func openApp(dataDir string) (*App, error) {
 		db.Close()
 		return nil, err
 	}
-	a := &App{db: db, coverDir: coverDir,
+	a := &App{db: db, coverDir: coverDir, dataDir: dataDir, shares: newShareManager(),
 		updater: &updater{},
 		sources: make(map[int64]*SourceRuntime), sourceLoads: make(map[int64]*runtimeLoad),
 		cache: make(map[resolveKey]cacheEntry), inflight: make(map[resolveKey]*resolveCall),

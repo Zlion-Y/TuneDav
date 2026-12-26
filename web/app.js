@@ -654,7 +654,7 @@ function renderQueue(){
   document.querySelectorAll('tr[data-track]').forEach(el=>el.classList.toggle('playing',qIndex>=0&&el.dataset.track===trackKey(queue[qIndex])));
 }
 document.addEventListener('keydown',e=>{
-  if($('confirm-dialog').open)return;
+  if($('confirm-dialog').open||$('mount-dialog').open)return;
   if(e.key==='Escape'){
     if($('fs-player').open){e.preventDefault();closeFull()}
     else if(!$('queue-drawer').hidden)toggleQueue(false);

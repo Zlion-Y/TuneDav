@@ -92,8 +92,17 @@
 .mount-row { display: grid; grid-template-columns: minmax(65px,auto) minmax(0,1fr); align-items: baseline; gap: 4px 12px; padding: 7px 0; }
 .mount-row + .mount-row { border-top: 1px solid var(--border); }
 .mount-row dt { font-size: .86rem; font-weight: 600; }
+.mount-row dd { min-width: 0; }
+.mount-heading { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 .mount-address { display: block; font-family: ui-monospace,monospace; font-size: .83rem; overflow-wrap: anywhere; }
 .mount-note { margin-top: 3px; overflow-wrap: anywhere; }
+.mount-details { grid-column: 1 / -1; }
+.mount-form-grid { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 9px; margin: 12px 0 8px; }
+.mount-form-grid label { display: grid; gap: 5px; min-width: 0; font-size: .83rem; }
+.mount-form-grid input { min-width: 0; width: 100%; }
+.mount-form-grid label:nth-child(n+3) { grid-column: 1 / -1; }
+#mount-form-error, #mount-status { overflow-wrap: anywhere; }
+.is-error { color: var(--danger); }
 
 .audit-columns { display: grid; grid-template-columns: 112px minmax(120px,.7fr) minmax(0,2.1fr); align-items: start; gap: 12px; }
 .audit-columns :is(time,.audit-actor,.audit-event) { min-width: 0; }

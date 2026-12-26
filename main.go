@@ -45,10 +45,7 @@ func main() {
 		updates.key = nil
 	}
 	app.updater = updates
-	if err := app.startShares(shares, *dataDir); err != nil {
-		log.Fatalf("无法启动共享协议：%v", err)
-	}
-	app.shares = shares
+	app.initializeShares(shares)
 	go app.bootstrapSources(*sourceDir)
 	app.backgroundJobs()
 
@@ -68,6 +65,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/login", a.apiLogin)
 	mux.HandleFunc("POST /api/logout", a.apiLogout)
 	mux.HandleFunc("GET /api/me", a.apiMe)
+	mux.HandleFunc("POST /api/mounts/{protocol}", a.apiChangeShare)
 	mux.HandleFunc("GET /api/update", a.apiUpdateStatus)
 	mux.HandleFunc("POST /api/update/{source}", a.apiApplyUpdate)
 	mux.HandleFunc("GET /api/discover", a.apiDiscovery)

@@ -321,16 +321,98 @@ async function setSetting(key, value) {
 }
 
 const ROLE_LABELS = {admin:'管理员',write:'读写',read:'只读'};
+let mountConfigs = [];
+let mountProtocol;
+let mountBusy = false;
+const mountDialog = document.getElementById('mount-dialog');
 
 function renderMounts(mounts = []) {
-  const rows = [
-    {name:'WebDAV', address:`${location.origin}/dav/`, note:'使用 TuneDav 登录账号。'},
-    ...mounts.map(mount => ({name:mount.name, address:mount.address,
-      note:mount.address ? `共享账号：${mount.user}${mount.passive_ports ? ` · 被动端口 ${mount.passive_ports}` : ''}` : '未启用'}))
-  ];
-  $('mount-list').innerHTML = rows.map(row => `<div class="mount-row"><dt>${esc(row.name)}</dt><dd>
-    ${row.address ? `<span class="mount-address">${esc(row.address)}</span>` : ''}<p class="small muted mount-note">${esc(row.note)}</p></dd></div>`).join('');
+  mountConfigs = mounts;
+  const webdav = `<div class="mount-row"><dt>WebDAV</dt><dd class="mount-heading"><span class="badge good">已启用</span></dd>
+    <dd class="mount-details"><span class="mount-address">${esc(location.origin)}/dav/</span><p class="small muted mount-note">使用 TuneDav 登录账号。</p></dd></div>`;
+  $('mount-list').innerHTML = webdav + mounts.map(mount => {
+    const enabled = mount.enabled;
+    const status = enabled ? '已启用' : mount.error ? '启动失败' : '未启用';
+    return `<div class="mount-row"><dt>${esc(mount.name)}</dt><dd class="mount-heading">
+      <span class="badge ${enabled ? 'good' : mount.error ? 'bad' : ''}">${status}</span>
+      ${isAdmin() ? `<button type="button" class="btn ${enabled ? 'ghost' : ''} small" data-mount-protocol="${esc(mount.protocol)}" onclick="toggleMount(this)" aria-label="${enabled ? '关闭' : '启用'} ${esc(mount.name)}">${enabled ? '关闭' : '启用'}</button>` : ''}</dd>
+      ${enabled ? `<dd class="mount-details"><span class="mount-address">${esc(mount.address)}</span>
+        <p class="small muted mount-note">主机 ${esc(mount.host)} · 端口 ${esc(mount.port)} · 用户名 ${esc(mount.user)}</p>
+        <p class="small muted mount-note">${mount.protocol === 'smb' ? '共享名' : '目录'} ${esc(mount.directory)} · ${esc(mount.connection_mode)}${mount.passive_ports ? ` · 数据端口 ${esc(mount.passive_ports)}` : ''}</p>
+        <p class="small muted mount-note">密码填写启用时设置的共享密码。</p></dd>` : mount.error && isAdmin() ? `<dd class="mount-details small is-error">${esc(mount.error)}</dd>` : ''}
+      </div>`;
+  }).join('');
 }
+
+function mountMessage(text, error = false) {
+  const status = $('mount-status');
+  status.textContent = text;
+  status.hidden = !text;
+  status.classList.toggle('is-error', error);
+}
+
+async function toggleMount(button) {
+  const mount = mountConfigs.find(item => item.protocol === button.dataset.mountProtocol);
+  if (!mount || button.disabled || mountBusy) return;
+  if (mount.enabled) {
+    mountBusy = true;
+    button.disabled = true;
+    try {
+      const data = await api(`/api/mounts/${mount.protocol}`, {method:'POST', body:JSON.stringify({enabled:false})});
+      renderMounts(data.mounts);
+      mountMessage(`已关闭 ${mount.name}`);
+      $('mount-list').querySelector(`[data-mount-protocol="${mount.protocol}"]`)?.focus();
+    } catch(error) { mountMessage(error.message, true); }
+    finally { button.disabled = false; mountBusy = false; }
+    return;
+  }
+  mountProtocol = mount.protocol;
+  const form = $('mount-form');
+  form.reset();
+  form.elements.host.value = mount.host;
+  form.elements.port.value = mount.port;
+  form.elements.user.value = mount.user;
+  form.elements.password.required = !mount.has_password;
+  $('mount-dialog-title').textContent = `启用 ${mount.name}`;
+  $('mount-dialog-note').textContent = mount.protocol === 'ftp' && mount.name === 'FTP'
+    ? '普通 FTP 明文传输，仅在可信局域网使用。' : '仅在局域网开放只读曲库。';
+  $('mount-password-note').textContent = mount.has_password ? '密码留空可继续使用之前的共享密码。' : '请设置一个至少 8 字节的独立共享密码。';
+  $('mount-form-error').hidden = true;
+  mountDialog.showModal();
+}
+
+async function saveMountConfig() {
+  const protocol = mountProtocol;
+  const form = $('mount-form');
+  const button = $('mount-enable');
+  const errorText = $('mount-form-error');
+  if (!protocol || button.disabled || mountBusy) return;
+  const input = Object.fromEntries(new FormData(form));
+  button.disabled = true;
+  mountBusy = true;
+  $('mount-cancel').disabled = true;
+  button.textContent = '正在启用…';
+  errorText.hidden = true;
+  try {
+    const data = await api(`/api/mounts/${protocol}`, {method:'POST', body:JSON.stringify({...input,port:Number(input.port),enabled:true})});
+    mountDialog.close();
+    renderMounts(data.mounts);
+    const mount = data.mounts.find(item => item.protocol === protocol);
+    mountMessage(`已启用 ${mount.name}`);
+    $('mount-list').querySelector(`[data-mount-protocol="${protocol}"]`)?.focus();
+  } catch(error) {
+    errorText.textContent = error.message;
+    errorText.hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = '启用共享';
+    mountBusy = false;
+    $('mount-cancel').disabled = false;
+  }
+}
+
+mountDialog.addEventListener('close', () => { $('mount-form').elements.password.value = ''; });
+mountDialog.addEventListener('cancel', event => { if(mountBusy) event.preventDefault(); });
 
 async function loadUsers() {
   try {
@@ -400,6 +482,7 @@ async function deleteIPRule(id, button) {
 }
 
 const AUDIT_ACTIONS = {
+  share_setting:'修改曲库挂载',
   program_update:'更新程序',
   login:'登录', login_fail:'登录失败', login_locked:'登录锁定', settings:'修改设置',
   playlist_import:'导入歌单', playlist_delete:'删除歌单', source_import:'导入音源', source_delete:'删除音源',

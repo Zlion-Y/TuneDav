@@ -3,8 +3,6 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
 	"crypto/tls"
 	"encoding/pem"
 	"errors"
@@ -12,21 +10,21 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log"
 	"net"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
-	"github.com/PlakarKorp/go-smb/ntlm"
 	smb "github.com/PlakarKorp/go-smb/server"
 	"github.com/PlakarKorp/go-smb/vfs/iofs"
 	ftp "github.com/fclairamb/ftpserverlib"
 	"github.com/pkg/sftp"
 	"github.com/spf13/afero"
+	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -82,133 +80,173 @@ func (c *shareConfig) flags() {
 	flag.StringVar(&c.ftpKey, "ftp-key", "", "显式 FTPS 的 PEM 私钥")
 }
 
-type shareCredentials struct {
-	username string
-	password [32]byte
+type runningShare struct {
+	network *shareNetwork
+	serve   func() error
 }
 
-func (c shareCredentials) valid(username, password string) bool {
-	sum := sha256.Sum256([]byte(password))
-	return strings.EqualFold(username, c.username) && subtle.ConstantTimeCompare(sum[:], c.password[:]) == 1
-}
-
-func (a *App) startShares(c shareConfig, dataDir string) error {
-	if c.smbPort == 0 && c.ftpPort == 0 && c.sftpPort == 0 {
-		return nil
-	}
-	if net.ParseIP(c.bind) == nil || !isLAN(c.bind) {
-		return errors.New("请用 -share-bind 指定一个局域网或回环 IP")
-	}
-	password := os.Getenv("TUNEDAV_SHARE_PASSWORD")
-	if strings.TrimSpace(c.user) == "" || password == "" {
-		return errors.New("共享需要配置账号和 TUNEDAV_SHARE_PASSWORD")
-	}
-	credentials := shareCredentials{c.user, sha256.Sum256([]byte(password))}
+func (a *App) prepareShare(protocol string, cfg shareSettings, options shareConfig) (*runningShare, error) {
 	files := musicShare{a}
-	var tlsConfig *tls.Config
-	if c.ftpPort != 0 {
-		if c.passiveFirst < 1024 || c.passiveLast > 65535 || c.passiveFirst > c.passiveLast {
-			return errors.New("无效的 FTP 被动端口范围")
+	valid := func(user string, pass []byte) bool {
+		return strings.EqualFold(user, cfg.User) && bcrypt.CompareHashAndPassword(cfg.Secret, pass) == nil
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort(cfg.Bind, strconv.Itoa(cfg.Port)))
+	if err != nil {
+		return nil, fmt.Errorf("无法监听 %s：%w", strings.ToUpper(protocol), err)
+	}
+	network := &shareNetwork{app: a, sockets: make(map[io.Closer]struct{})}
+	listening := network.wrap(listener, true)
+	run := &runningShare{network: network}
+	ready := false
+	defer func() {
+		if !ready {
+			network.close()
 		}
-		if c.ftpCert != "" || c.ftpKey != "" {
-			pair, err := tls.LoadX509KeyPair(c.ftpCert, c.ftpKey)
+	}()
+	switch protocol {
+	case "smb":
+		if len(cfg.Secret) != 16 {
+			return nil, errors.New("SMB 密码配置无效")
+		}
+		server := &smb.Server{Name: "TUNEDAV", RequireSigning: true,
+			Shares:   []*smb.Share{{Name: "TuneDav", FS: iofs.New(files), ReadOnly: true, NoACL: true}},
+			Accounts: func(user, domain string) ([]byte, bool) { return cfg.Secret, strings.EqualFold(user, cfg.User) }}
+		run.serve = func() error {
+			defer server.Close()
+			return server.Serve(listening)
+		}
+	case "ftp":
+		var tlsConfig *tls.Config
+		if options.ftpCert != "" || options.ftpKey != "" {
+			pair, err := tls.LoadX509KeyPair(options.ftpCert, options.ftpKey)
 			if err != nil {
-				return fmt.Errorf("读取 FTPS 证书：%w", err)
+				return nil, fmt.Errorf("读取 FTPS 证书：%w", err)
 			}
 			tlsConfig = &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
 		}
-	}
-	var sshConfig *ssh.ServerConfig
-	if c.sftpPort != 0 {
-		signer, err := shareSigner(filepath.Join(dataDir, "share-sftp-host-key.pem"))
-		if err != nil {
-			return err
+		public := ""
+		if net.ParseIP(cfg.Bind).To4() != nil {
+			public = cfg.Bind
 		}
-		sshConfig = &ssh.ServerConfig{MaxAuthTries: 4, PasswordCallback: func(meta ssh.ConnMetadata, pass []byte) (*ssh.Permissions, error) {
-			if a.allowShareAuth(meta.RemoteAddr()) && credentials.valid(meta.User(), string(pass)) {
+		driver := &shareFTP{files: shareFTPFS{afero.FromIOFS{FS: files}}, a: a, validate: valid, network: network, tls: tlsConfig, settings: ftp.Settings{
+			Listener: listening, PublicHost: public, Banner: "TuneDav",
+			PassiveTransferPortRange: &ftp.PortRange{Start: options.passiveFirst, End: options.passiveLast},
+			DisableActiveMode:        true, DisableSite: true, DisableMFMT: true, DisableASCIIConversion: true, ConnectionTimeout: 15, IdleTimeout: 180,
+		}}
+		if tlsConfig != nil {
+			driver.settings.TLSRequired = ftp.MandatoryEncryption
+		}
+		server := ftp.NewFtpServer(driver)
+		if err := server.Listen(); err != nil {
+			return nil, err
+		}
+		run.serve = func() error {
+			defer server.Stop()
+			return server.Serve()
+		}
+	case "sftp":
+		signer, err := shareSigner(filepath.Join(a.dataDir, "share-sftp-host-key.pem"))
+		if err != nil {
+			return nil, err
+		}
+		config := &ssh.ServerConfig{MaxAuthTries: 4, PasswordCallback: func(meta ssh.ConnMetadata, pass []byte) (*ssh.Permissions, error) {
+			if a.allowShareAuth(meta.RemoteAddr()) && valid(meta.User(), pass) {
 				return nil, nil
 			}
 			return nil, fs.ErrPermission
 		}}
-		sshConfig.AddHostKey(signer)
+		config.AddHostKey(signer)
+		run.serve = func() error { return serveSFTP(listening, config, files) }
+	default:
+		return nil, fs.ErrInvalid
 	}
-	type service struct {
-		name  string
-		port  int
-		serve func(net.Listener) error
+	ready = true
+	return run, nil
+}
+
+// A protocol owns its control and data sockets. Disabling it also ends existing sessions.
+type shareNetwork struct {
+	app     *App
+	mu      sync.Mutex
+	sockets map[io.Closer]struct{}
+	closed  bool
+}
+
+func (n *shareNetwork) add(socket io.Closer) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.closed {
+		return false
 	}
-	var services []service
-	if c.smbPort != 0 {
-		hash := ntlm.NTHash(password)
-		server := &smb.Server{Name: "TUNEDAV", RequireSigning: true, Shares: []*smb.Share{{Name: "TuneDav", FS: iofs.New(files), ReadOnly: true, NoACL: true}}, Accounts: func(user, domain string) ([]byte, bool) {
-			if strings.EqualFold(user, c.user) {
-				return hash, true
-			}
-			return nil, false
-		}}
-		services = append(services, service{"SMB", c.smbPort, server.Serve})
+	n.sockets[socket] = struct{}{}
+	return true
+}
+
+func (n *shareNetwork) remove(socket io.Closer) {
+	n.mu.Lock()
+	delete(n.sockets, socket)
+	n.mu.Unlock()
+}
+
+func (n *shareNetwork) close() {
+	n.mu.Lock()
+	n.closed = true
+	sockets := n.sockets
+	n.sockets = nil
+	n.mu.Unlock()
+	for socket := range sockets {
+		_ = socket.Close()
 	}
-	if c.ftpPort != 0 {
-		services = append(services, service{"FTP", c.ftpPort, func(listener net.Listener) error {
-			driver := &shareFTP{files: shareFTPFS{afero.FromIOFS{FS: files}}, a: a, credentials: credentials, tls: tlsConfig, settings: ftp.Settings{
-				Listener: listener, PublicHost: c.bind, Banner: "TuneDav", PassiveTransferPortRange: &ftp.PortRange{Start: c.passiveFirst, End: c.passiveLast},
-				DisableActiveMode: true, DisableSite: true, DisableMFMT: true, DisableASCIIConversion: true, ConnectionTimeout: 15, IdleTimeout: 180,
-			}}
-			if tlsConfig != nil {
-				driver.settings.TLSRequired = ftp.MandatoryEncryption
-			}
-			return ftp.NewFtpServer(driver).ListenAndServe()
-		}})
-	}
-	if c.sftpPort != 0 {
-		services = append(services, service{"SFTP", c.sftpPort, func(listener net.Listener) error { return serveSFTP(listener, sshConfig, files) }})
-	}
-	listeners := make([]net.Listener, 0, len(services))
-	for _, svc := range services {
-		if svc.port < 1 || svc.port > 65535 {
-			for _, l := range listeners {
-				l.Close()
-			}
-			return fmt.Errorf("无效的 %s 端口", svc.name)
-		}
-		l, err := net.Listen("tcp", net.JoinHostPort(c.bind, strconv.Itoa(svc.port)))
-		if err != nil {
-			for _, l := range listeners {
-				l.Close()
-			}
-			return fmt.Errorf("启动 %s：%w", svc.name, err)
-		}
-		listeners = append(listeners, shareListener{l, a})
-	}
-	for i, listener := range listeners {
-		svc := services[i]
-		log.Printf("TuneDav %s 只读曲库：%s", svc.name, listener.Addr())
-		go func() {
-			if err := svc.serve(listener); err != nil && !errors.Is(err, net.ErrClosed) {
-				log.Printf("TuneDav %s：%v", svc.name, err)
-			}
-		}()
-	}
-	return nil
 }
 
 type shareListener struct {
 	net.Listener
-	a *App
+	network *shareNetwork
+	control bool
 }
 
-func (l shareListener) Accept() (net.Conn, error) {
+func (n *shareNetwork) wrap(l net.Listener, control bool) *shareListener {
+	wrapper := &shareListener{l, n, control}
+	if !n.add(wrapper) {
+		_ = l.Close()
+	}
+	return wrapper
+}
+
+func (l *shareListener) Close() error {
+	l.network.remove(l)
+	return l.Listener.Close()
+}
+
+func (l *shareListener) Accept() (net.Conn, error) {
 	for {
 		conn, err := l.Listener.Accept()
 		if err != nil {
 			return nil, err
 		}
 		ip, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
-		if isLAN(ip) && l.a.ipAllowed(ip) && l.a.limiter.allow("share-connect:"+ip, 120) {
-			return conn, nil
+		a := l.network.app
+		if !isLAN(ip) || !a.ipAllowed(ip) || l.control && !a.limiter.allow("share-connect:"+ip, 120) {
+			_ = conn.Close()
+			continue
 		}
-		conn.Close()
+		tracked := &shareConnection{conn, l.network}
+		if l.network.add(tracked) {
+			return tracked, nil
+		}
+		_ = conn.Close()
+		return nil, net.ErrClosed
 	}
+}
+
+type shareConnection struct {
+	net.Conn
+	network *shareNetwork
+}
+
+func (c *shareConnection) Close() error {
+	c.network.remove(c)
+	return c.Conn.Close()
 }
 
 func (a *App) allowShareAuth(addr net.Addr) bool {
@@ -217,11 +255,12 @@ func (a *App) allowShareAuth(addr net.Addr) bool {
 }
 
 type shareFTP struct {
-	files       shareFTPFS
-	a           *App
-	credentials shareCredentials
-	tls         *tls.Config
-	settings    ftp.Settings
+	files    shareFTPFS
+	a        *App
+	validate func(string, []byte) bool
+	network  *shareNetwork
+	tls      *tls.Config
+	settings ftp.Settings
 }
 
 func (s *shareFTP) GetSettings() (*ftp.Settings, error) { return &s.settings, nil }
@@ -231,10 +270,20 @@ func (s *shareFTP) ClientConnected(ftp.ClientContext) (string, error) {
 }
 func (s *shareFTP) ClientDisconnected(ftp.ClientContext) {}
 func (s *shareFTP) AuthUser(ctx ftp.ClientContext, user, pass string) (ftp.ClientDriver, error) {
-	if s.a.allowShareAuth(ctx.RemoteAddr()) && s.credentials.valid(user, pass) {
+	if !s.a.allowShareAuth(ctx.RemoteAddr()) {
+		return nil, fs.ErrPermission
+	}
+	if s.validate != nil && s.validate(user, []byte(pass)) {
 		return s.files, nil
 	}
 	return nil, fs.ErrPermission
+}
+
+func (s *shareFTP) WrapPassiveListener(listener net.Listener) (net.Listener, error) {
+	if s.network == nil {
+		return listener, nil
+	}
+	return s.network.wrap(listener, false), nil
 }
 
 type shareFTPFS struct{ afero.FromIOFS }

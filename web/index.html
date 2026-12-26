@@ -223,9 +223,10 @@
       <p class="small muted admin-note">添加白名单后，仅允许白名单内的 IP 访问。</p>
       <div class="admin-records" id="ip-rules"></div>
     </section>
-    <section class="panel">
+    <section class="panel" id="mount-panel">
       <h3>曲库挂载</h3>
       <dl class="mount-list" id="mount-list"></dl>
+      <p class="small muted admin-note" id="mount-status" role="status" hidden></p>
     </section>
   </div>
   <section class="panel" id="program-update" data-admin aria-labelledby="program-update-title">
@@ -307,6 +308,21 @@
 </div></div></div></dialog>
 
 <div class="toast" id="toast" role="status"></div>
+<dialog id="mount-dialog" class="ui-dialog" aria-labelledby="mount-dialog-title">
+  <form id="mount-form" onsubmit="event.preventDefault();saveMountConfig()">
+    <h2 id="mount-dialog-title"></h2>
+    <p class="small muted" id="mount-dialog-note">仅在局域网开放只读曲库。</p>
+    <div class="mount-form-grid">
+      <label>服务器局域网 IP<input name="host" type="text" required></label>
+      <label>端口<input name="port" type="number" min="1" max="65535" required></label>
+      <label>共享账号<input name="user" type="text" maxlength="64" autocomplete="off" required></label>
+      <label>共享密码<input name="password" type="password" maxlength="72" autocomplete="new-password"></label>
+    </div>
+    <p class="small muted" id="mount-password-note"></p>
+    <p class="small is-error" id="mount-form-error" role="status" hidden></p>
+    <div class="dialog-actions"><button type="button" class="btn ghost" id="mount-cancel" onclick="$('mount-dialog').close()">取消</button><button type="submit" class="btn" id="mount-enable">启用共享</button></div>
+  </form>
+</dialog>
 <dialog id="confirm-dialog" class="ui-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
   <form method="dialog"><h2 id="confirm-title">确认操作</h2><p id="confirm-description"></p>
   <div class="dialog-actions"><button class="btn ghost" value="cancel" autofocus>取消</button><button class="btn danger" id="confirm-submit" value="confirm">确认</button></div></form>

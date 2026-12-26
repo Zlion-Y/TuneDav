@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"io"
 	"io/fs"
@@ -141,8 +140,10 @@ func TestFTPPassiveReadAndDenyWrite(t *testing.T) {
 	defer upstream.Close()
 	a := fixtureApp(t, upstream.URL, upstream.Client())
 	driver := &shareFTP{a: a, files: shareFTPFS{afero.FromIOFS{FS: musicShare{a}}},
-		credentials: shareCredentials{username: "fixture", password: sha256.Sum256([]byte("fixture-share-only"))},
-		settings:    ftp.Settings{ListenAddr: "127.0.0.1:0", DisableActiveMode: true, ConnectionTimeout: 5}}
+		validate: func(user string, password []byte) bool {
+			return user == "fixture" && string(password) == "fixture-share-only"
+		},
+		settings: ftp.Settings{ListenAddr: "127.0.0.1:0", DisableActiveMode: true, ConnectionTimeout: 5}}
 	server := ftp.NewFtpServer(driver)
 	if err := server.Listen(); err != nil {
 		t.Fatal(err)
