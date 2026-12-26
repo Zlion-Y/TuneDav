@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -144,17 +145,17 @@ func write401(w http.ResponseWriter) {
 
 // ── IP 风控 ──
 func (a *App) clientIP(r *http.Request) string {
-	if a.settingBool("trust_proxy") {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if isLAN(host) && a.settingBool("trust_proxy") {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			return strings.TrimSpace(strings.Split(xff, ",")[0])
 		}
 		if xr := r.Header.Get("X-Real-IP"); xr != "" {
 			return xr
 		}
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
 	}
 	return host
 }
@@ -165,6 +166,54 @@ func isLAN(ipStr string) bool {
 		return false
 	}
 	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
+}
+
+var globalIPv6 = netip.MustParsePrefix("2000::/3")
+
+var lanPrefixes struct {
+	sync.Mutex
+	validUntil time.Time
+	networks   []netip.Prefix
+}
+
+func matchesLocalIPv6(ip netip.Addr, networks []netip.Prefix) bool {
+	if !globalIPv6.Contains(ip) {
+		return false
+	}
+	for _, network := range networks {
+		if network.Bits() >= 64 && network.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// Global IPv6 addresses can be on the LAN when they share an active local subnet.
+func onLocalIPv6Subnet(ipStr string) bool {
+	ip, err := netip.ParseAddr(ipStr)
+	if err != nil || !globalIPv6.Contains(ip) {
+		return false
+	}
+	lanPrefixes.Lock()
+	defer lanPrefixes.Unlock()
+	if now := time.Now(); !now.Before(lanPrefixes.validUntil) {
+		lanPrefixes.networks = nil
+		lanPrefixes.validUntil = now.Add(30 * time.Second)
+		interfaces, _ := net.Interfaces()
+		for _, nic := range interfaces {
+			if nic.Flags&net.FlagUp == 0 || nic.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 {
+				continue
+			}
+			addresses, _ := nic.Addrs()
+			for _, address := range addresses {
+				prefix, err := netip.ParsePrefix(address.String())
+				if err == nil && prefix.Bits() >= 64 && globalIPv6.Contains(prefix.Addr()) {
+					lanPrefixes.networks = append(lanPrefixes.networks, prefix.Masked())
+				}
+			}
+		}
+	}
+	return matchesLocalIPv6(ip, lanPrefixes.networks)
 }
 
 // 返回 false 表示拦截
@@ -180,7 +229,7 @@ func (a *App) ipAllowed(ip string) bool {
 	if allowCount > 0 {
 		return false
 	}
-	if a.settingBool("lan_only") && !isLAN(ip) {
+	if a.settingBool("lan_only") && !isLAN(ip) && !onLocalIPv6Subnet(ip) {
 		return false
 	}
 	return true
